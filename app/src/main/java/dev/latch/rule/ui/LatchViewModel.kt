@@ -24,7 +24,7 @@ import dev.latch.rule.core.stats.StatsSnapshot
 import dev.latch.rule.data.LatchSettings
 import dev.latch.rule.data.RuleCodec
 import dev.latch.rule.data.StoredResult
-import dev.latch.rule.data.VerificationSnapshot
+import dev.latch.rule.domain.VerifyService
 import dev.latch.rule.gateway.AgentGateway
 import dev.latch.rule.gateway.AgentGatewayService
 import dev.latch.rule.privilege.PrivilegeStatus
@@ -191,11 +191,34 @@ class LatchViewModel(private val container: AppContainer) : ViewModel() {
         }
     }
 
+    /**
+     * Re-checks Shizuku whenever the app returns to the foreground or Shizuku's binder
+     * comes and goes: the service may have been started or stopped while Latch was in
+     * the background. A transition to READY means Shizuku just connected, so verify and
+     * repair immediately regardless of the on-open setting.
+     */
+    fun onAppResumed() = onShizukuConnectionChanged()
+
+    fun onShizukuConnectionChanged() = syncPrivilege(verifyOnConnect = true)
+
     fun refreshPrivilege(openShizukuOnFailure: Boolean = false) {
+        syncPrivilege(verifyOnConnect = true)
+        if (openShizukuOnFailure && _uiState.value.privilege != PrivilegeStatus.READY) {
+            openShizuku()
+        }
+    }
+
+    private fun syncPrivilege(verifyOnConnect: Boolean) {
+        val previous = _uiState.value.privilege
         val status = container.privilegeBroker.status()
         _uiState.update { it.copy(privilege = status) }
-        if (openShizukuOnFailure && status != PrivilegeStatus.READY) {
-            openShizuku()
+        val connected = previous != PrivilegeStatus.READY && status == PrivilegeStatus.READY
+        if (!verifyOnConnect || !connected) return
+        // Ignore the initial binder callback that arrives while the app is still
+        // loading: a cold start respects the on-open setting, which the init block
+        // handles after loading. Later transitions are real reconnections.
+        if (!_uiState.value.loading && !_uiState.value.verifyingAll) {
+            verifyAll(announce = false)
         }
     }
 
@@ -211,8 +234,9 @@ class LatchViewModel(private val container: AppContainer) : ViewModel() {
     }
 
     fun onPermissionResult(granted: Boolean) {
-        refreshPrivilege()
-        if (granted) verifyAll(announce = true)
+        val status = container.privilegeBroker.status()
+        _uiState.update { it.copy(privilege = status) }
+        if (granted && status == PrivilegeStatus.READY) verifyAll(announce = true)
     }
 
     fun consumeMessage() {
@@ -336,7 +360,14 @@ class LatchViewModel(private val container: AppContainer) : ViewModel() {
             return
         }
         viewModelScope.launch {
-            _uiState.update { it.copy(busyGroupId = groupId) }
+            val status = container.privilegeBroker.status()
+            if (status != PrivilegeStatus.READY) {
+                _uiState.update {
+                    it.copy(privilege = status, message = text(privilegeMessage(status)))
+                }
+                return@launch
+            }
+            _uiState.update { it.copy(busyGroupId = groupId, privilege = status) }
             try {
                 val results = container.ruleCoordinator.applyGroup(groupId)
                 _uiState.update { it.copy(message = summarize(group.name, results)) }
@@ -352,12 +383,22 @@ class LatchViewModel(private val container: AppContainer) : ViewModel() {
 
     fun verifyAll(announce: Boolean = true) {
         if (_uiState.value.verifyingAll) return
+        val status = container.privilegeBroker.status()
+        if (status != PrivilegeStatus.READY) {
+            _uiState.update {
+                it.copy(
+                    privilege = status,
+                    message = if (announce) text(privilegeMessage(status)) else it.message,
+                )
+            }
+            return
+        }
         viewModelScope.launch {
-            _uiState.update { it.copy(verifyingAll = true) }
+            _uiState.update { it.copy(verifyingAll = true, privilege = status) }
             try {
-                val snapshot = container.ruleCoordinator.verifyAll()
+                val report = container.ruleCoordinator.verifyAndRepair()
                 if (announce) {
-                    _uiState.update { it.copy(message = summarizeAll(snapshot)) }
+                    _uiState.update { it.copy(message = summarizeRepair(report)) }
                 }
             } catch (cancellation: CancellationException) {
                 throw cancellation
@@ -629,16 +670,20 @@ class LatchViewModel(private val container: AppContainer) : ViewModel() {
         }
     }
 
-    private fun summarizeAll(snapshot: VerificationSnapshot): String {
-        val values = snapshot.results.values
-        val applied = values.count { it.state == RuleState.APPLIED }
-        val drifted = values.count { it.state == RuleState.DRIFTED }
-        val failed = values.count { it.state == RuleState.FAILED }
+    private fun summarizeRepair(report: VerifyService.RepairReport): String {
+        if (report.checked == 0) return text(R.string.msg_no_active_rules)
+        val applied = (report.checked - report.remainingDrifted - report.remainingFailed).coerceAtLeast(0)
         return buildString {
-            append(text(R.string.msg_all_summary, applied, values.size))
-            if (drifted > 0) append(text(R.string.msg_rule_drifted, drifted))
-            if (failed > 0) append(text(R.string.msg_rule_failed, failed))
+            append(text(R.string.msg_repair_summary, applied, report.checked))
+            if (report.repaired > 0) append(text(R.string.msg_repair_fixed, report.repaired))
+            if (report.remainingDrifted > 0) append(text(R.string.msg_rule_drifted, report.remainingDrifted))
+            if (report.remainingFailed > 0) append(text(R.string.msg_rule_failed, report.remainingFailed))
         }
+    }
+
+    private fun privilegeMessage(status: PrivilegeStatus): Int = when (status) {
+        PrivilegeStatus.NOT_GRANTED -> R.string.msg_shizuku_not_granted
+        else -> R.string.msg_shizuku_unavailable
     }
 
     private fun text(id: Int, vararg args: Any): String =

@@ -23,6 +23,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import dev.latch.rule.R
 import dev.latch.rule.core.model.RuleGroup
+import dev.latch.rule.privilege.PrivilegeStatus
 import dev.latch.rule.ui.LatchViewModel
 import dev.latch.rule.ui.theme.LatchDimens
 
@@ -32,6 +33,7 @@ fun GroupCard(
     group: RuleGroup,
     summary: LatchViewModel.GroupSummary,
     verifiedAt: Long,
+    privilege: PrivilegeStatus,
     onClick: () -> Unit,
     onToggle: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
@@ -66,7 +68,11 @@ fun GroupCard(
                     Text(group.name, style = MaterialTheme.typography.titleMedium)
                     Spacer(Modifier.height(6.dp))
                     if (group.enabled) {
-                        GroupStatusSummary(summary = summary, verifiedAt = verifiedAt)
+                        GroupStatusSummary(
+                            summary = summary,
+                            verifiedAt = verifiedAt,
+                            privilege = privilege,
+                        )
                     } else {
                         Text(
                             stringResource(R.string.group_closed),

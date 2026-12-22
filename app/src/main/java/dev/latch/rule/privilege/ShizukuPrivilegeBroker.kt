@@ -48,7 +48,13 @@ class ShizukuPrivilegeBroker : PrivilegeBroker {
                 }
             }
         }.getOrElse { error ->
-            ShellResult(exitCode = -1, stdout = "", stderr = error.message.orEmpty())
+            val status = runCatching { status() }.getOrDefault(PrivilegeStatus.UNAVAILABLE)
+            val message = when (status) {
+                PrivilegeStatus.UNAVAILABLE -> "Shizuku 未运行，命令未执行"
+                PrivilegeStatus.NOT_GRANTED -> "Shizuku 未授权本应用，命令未执行"
+                PrivilegeStatus.READY -> error.message.orEmpty().ifBlank { "Shizuku 命令执行失败" }
+            }
+            ShellResult(exitCode = 255, stdout = "", stderr = message)
         }
     }
 

@@ -113,11 +113,12 @@ object StatsAggregator {
 
     const val DAYS_IN_CHART = 7
     private const val APPLIED = "APPLIED"
+    // A skipped run means Shizuku was unavailable, so no rule was checked or
+    // applied; it must not colour the hour as healthy activity.
     private val ACTIVE_ACTIONS = setOf(
         EventAction.APPLY,
         EventAction.VERIFY,
         EventAction.REPAIR,
-        EventAction.SKIP,
     )
     private val ISSUE_OUTCOMES = setOf("FAILED", "DRIFTED")
 }

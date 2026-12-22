@@ -39,6 +39,8 @@ fun RuleRow(
     selected: Boolean = false,
     /** Why this rule is not enforced (covered by another rule, or a protected target). */
     notice: String? = null,
+    /** The stored state is APPLIED but Shizuku is unavailable, so it cannot be confirmed now. */
+    unverified: Boolean = false,
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
         val disabled = !rule.enabled || state == RuleState.DISABLED
@@ -90,6 +92,8 @@ fun RuleRow(
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                } else if (unverified) {
+                    StatusChip(RuleState.PENDING, label = stringResource(R.string.status_unverified))
                 } else {
                     StatusChip(state)
                 }

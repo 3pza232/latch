@@ -355,17 +355,17 @@ class RuleCoordinator(
         updated.values.toList()
     }
 
-    suspend fun verifyAll(source: EventSource = EventSource.UI): VerificationSnapshot {
+    suspend fun verifyAll(source: EventSource = EventSource.UI): VerificationSnapshot = locked {
         val verification = verifyService.verifyAll(source)
         _snapshot.update { it.copy(results = verification.results, verifiedAt = verification.verifiedAt) }
-        return verification
+        verification
     }
 
-    suspend fun verifyAndRepair(source: EventSource = EventSource.UI): VerifyService.RepairReport {
+    suspend fun verifyAndRepair(source: EventSource = EventSource.UI): VerifyService.RepairReport = locked {
         val report = verifyService.verifyAndRepair(source)
         val stored = resultStore.load()
         _snapshot.update { it.copy(results = stored.results, verifiedAt = stored.verifiedAt) }
-        return report
+        report
     }
 
     /**

@@ -23,6 +23,7 @@
     <string name="status_drifted">已漂移</string>
     <string name="status_failed">失败</string>
     <string name="status_pending">待应用</string>
+    <string name="status_unverified">待校验</string>
     <string name="status_disabled">未启用</string>
 
     <!-- Relative time -->
@@ -43,6 +44,9 @@
     <!-- Group summary -->
     <string name="group_closed">已关闭</string>
     <string name="summary_applied">%1$d/%2$d 生效</string>
+    <string name="summary_last_applied">上次 %1$d/%2$d 生效</string>
+    <string name="summary_shizuku_unavailable">Shizuku 未运行</string>
+    <string name="summary_shizuku_not_granted">Shizuku 未授权</string>
     <string name="summary_drifted">%1$d 漂移</string>
     <string name="summary_failed">%1$d 失败</string>
     <string name="summary_disabled">%1$d 停用</string>
@@ -369,9 +373,13 @@
     <string name="msg_not_saved">未保存：%1$s</string>
     <string name="msg_apply_failed">应用失败：%1$s</string>
     <string name="msg_verify_failed">校验失败：%1$s</string>
+    <string name="msg_shizuku_unavailable">Shizuku 未运行，请先启动 Shizuku</string>
+    <string name="msg_shizuku_not_granted">Shizuku 未授权，请先授权本应用</string>
+    <string name="msg_no_active_rules">没有启用的规则</string>
+    <string name="msg_repair_summary">校验完成 · %1$d/%2$d 生效</string>
+    <string name="msg_repair_fixed">，自动修复 %1$d 条</string>
     <string name="msg_rule_summary">%1$s · %2$d/%3$d 生效</string>
     <string name="msg_rule_drifted">，%1$d 条漂移</string>
     <string name="msg_rule_failed">，%1$d 条失败</string>
-    <string name="msg_all_summary">全部规则 · %1$d/%2$d 生效</string>
     <string name="msg_unknown_error">未知错误</string>
 </resources>

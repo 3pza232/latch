@@ -67,6 +67,26 @@ class StatsAggregatorTest {
     }
 
     @Test
+    fun `a skipped run due to unavailable shizuku is not activity`() {
+        val events = listOf(
+            LatchEvent(
+                level = EventLevel.WARN,
+                source = EventSource.PERIODIC,
+                action = EventAction.SKIP,
+                timestamp = at(today, 9),
+                outcome = "skipped",
+                detail = "Shizuku is not ready",
+            ),
+        )
+
+        val day = StatsAggregator.byDay(events, zone)[today.toString()]!!
+
+        assertEquals(emptySet<Int>(), day.activeHours)
+        assertEquals(emptySet<Int>(), day.badHours)
+        assertEquals(0, day.runs)
+    }
+
+    @Test
     fun `summary counts active days, streak and the seven day window`() {
         val document = StatsDocument(
             firstEventAt = at(today.minusDays(3), 8),

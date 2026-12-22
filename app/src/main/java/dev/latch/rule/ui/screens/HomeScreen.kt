@@ -155,6 +155,7 @@ fun HomeScreen(
                         group = group,
                         summary = state.summary(group),
                         verifiedAt = state.verifiedAt,
+                        privilege = state.privilege,
                         onClick = {
                             if (selecting) {
                                 selection = selection.toggle(group.id)

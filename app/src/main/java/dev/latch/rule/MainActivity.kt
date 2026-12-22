@@ -21,10 +21,20 @@ class MainActivity : ComponentActivity() {
         viewModel.onPermissionResult(grantResult == PackageManager.PERMISSION_GRANTED)
     }
 
+    private val binderReceivedListener = Shizuku.OnBinderReceivedListener {
+        viewModel.onShizukuConnectionChanged()
+    }
+
+    private val binderDeadListener = Shizuku.OnBinderDeadListener {
+        viewModel.onShizukuConnectionChanged()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         runCatching { Shizuku.addRequestPermissionResultListener(permissionListener) }
+        runCatching { Shizuku.addBinderReceivedListener(binderReceivedListener) }
+        runCatching { Shizuku.addBinderDeadListener(binderDeadListener) }
         setContent {
             LatchTheme {
                 LatchApp(
@@ -35,8 +45,15 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        viewModel.onAppResumed()
+    }
+
     override fun onDestroy() {
         runCatching { Shizuku.removeRequestPermissionResultListener(permissionListener) }
+        runCatching { Shizuku.removeBinderReceivedListener(binderReceivedListener) }
+        runCatching { Shizuku.removeBinderDeadListener(binderDeadListener) }
         super.onDestroy()
     }
 

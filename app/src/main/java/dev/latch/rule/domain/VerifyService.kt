@@ -69,6 +69,17 @@ class VerifyService(
         val initial = entries.map { (group, rule) -> Triple(group, rule, engine.verify(rule)) }
         initial.filter { it.third.needsDetail() }
             .forEach { (group, rule, result) -> eventLog.record(result.toEvent(source, EventAction.VERIFY, group, rule)) }
+        // Record the verification pass itself so manual and automatic checks count
+        // as verification rounds, not only as repairs.
+        eventLog.record(
+            batchEvent(
+                source = source,
+                action = EventAction.VERIFY,
+                group = null,
+                results = initial.map { it.third },
+                durationMs = System.currentTimeMillis() - started,
+            ),
+        )
 
         val repaired = initial
             .filter { it.third.state == RuleState.DRIFTED }
@@ -78,17 +89,22 @@ class VerifyService(
         }
 
         val storedAt = System.currentTimeMillis()
-        val merged = (initial + repaired).associate { (_, rule, result) -> rule.id to result.toStored(storedAt) }
+        val repairedById = repaired.associate { (_, rule, result) -> rule.id to result }
+        // Each rule appears once with its final outcome (repaired result replaces the
+        // drifted reading), so the batch counters are not inflated by repaired rules.
+        val finalOutcomes = initial.map { (group, rule, verified) ->
+            Triple(group, rule, repairedById[rule.id] ?: verified)
+        }
+        val merged = finalOutcomes.associate { (_, rule, result) -> rule.id to result.toStored(storedAt) }
         resultStore.save(VerificationSnapshot(merged, storedAt))
 
-        val allResults = (initial + repaired).map { it.third }
         val repairedNow = repaired.count { it.third.state == RuleState.APPLIED }
         eventLog.record(
             batchEvent(
                 source = source,
                 action = EventAction.REPAIR,
                 group = null,
-                results = allResults,
+                results = finalOutcomes.map { it.third },
                 durationMs = System.currentTimeMillis() - started,
                 extraDetail = "repaired=$repairedNow",
             ),

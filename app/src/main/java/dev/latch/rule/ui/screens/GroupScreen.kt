@@ -41,6 +41,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import dev.latch.rule.R
 import dev.latch.rule.core.model.RuleGroup
+import dev.latch.rule.core.model.RuleState
+import dev.latch.rule.privilege.PrivilegeStatus
 import dev.latch.rule.ui.LatchViewModel
 import dev.latch.rule.ui.components.GroupInfoDialog
 import dev.latch.rule.ui.components.RuleRow
@@ -151,9 +153,10 @@ fun GroupScreen(
             verticalArrangement = Arrangement.Top,
         ) {
             items(group.rules, key = { it.id }) { rule ->
+                val ruleState = state.stateOf(rule.id, group.enabled && rule.enabled)
                 RuleRow(
                     rule = rule,
-                    state = state.stateOf(rule.id, group.enabled && rule.enabled),
+                    state = ruleState,
                     result = state.resultOf(rule.id),
                     onClick = {
                         if (selecting) selection = selection.toggle(rule.id) else onEditRule(rule.id)
@@ -163,6 +166,8 @@ fun GroupScreen(
                     selected = rule.id in selection,
                     notice = state.suppressedBy[rule.id]?.let { stringResource(R.string.rule_covered_by, it) }
                         ?: state.blocked[rule.id],
+                    unverified = ruleState == RuleState.APPLIED &&
+                        state.privilege != PrivilegeStatus.READY,
                 )
             }
             item { Spacer(Modifier.height(88.dp)) }
